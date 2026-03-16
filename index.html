@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Калькулятор кабеля</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f5f9;
+      margin: 0;
+      padding: 15px;
+    }
+
+    .box {
+      max-width: 500px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    }
+
+    h2 {
+      text-align: center;
+      margin-top: 0;
+    }
+
+    label {
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    input, select, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 10px;
+      border: 1px solid #cfd6e0;
+    }
+
+    button {
+      margin-top: 18px;
+      border: none;
+      background: #2563eb;
+      color: white;
+      font-weight: bold;
+    }
+
+    .result {
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #eef4ff;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Калькулятор кабеля</h2>
+
+    <label for="power">Мощность, кВт</label>
+    <input id="power" type="text" inputmode="decimal" placeholder="Например 5">
+
+    <label for="voltage">Напряжение</label>
+    <select id="voltage">
+      <option value="220">220 В</option>
+      <option value="380">380 В</option>
+    </select>
+
+    <label for="length">Длина линии, м</label>
+    <input id="length" type="text" inputmode="decimal" placeholder="Например 20">
+
+    <label for="material">Материал жилы</label>
+    <select id="material">
+      <option value="copper">Медь</option>
+      <option value="aluminum">Алюминий</option>
+    </select>
+
+    <button onclick="calculateCable(); return false;">Рассчитать</button>
+
+    <div id="result" class="result">
+      Введите данные и нажмите «Рассчитать».
+    </div>
+  </div>
+
+  <script>
+    function parseNumber(value) {
+      if (!value) return NaN;
+      value = String(value);
+      value = value.replace(",", ".");
+      value = value.replace(/\s+/g, "");
+      return parseFloat(value);
+    }
+
+    function getRecommendedSection(current, material) {
+      var table;
+
+      if (material === "copper") {
+        table = [
+          { section: 1.5, maxCurrent: 19 },
+          { section: 2.5, maxCurrent: 27 },
+          { section: 4, maxCurrent: 38 },
+          { section: 6, maxCurrent: 50 },
+          { section: 10, maxCurrent: 70 },
+          { section: 16, maxCurrent: 90 },
+          { section: 25, maxCurrent: 115 }
+        ];
+      } else {
+        table = [
+          { section: 2.5, maxCurrent: 21 },
+          { section: 4, maxCurrent: 29 },
+          { section: 6, maxCurrent: 38 },
+          { section: 10, maxCurrent: 55 },
+          { section: 16, maxCurrent: 75 },
+          { section: 25, maxCurrent: 95 }
+        ];
+      }
+
+      for (var i = 0; i < table.length; i++) {
+        if (current <= table[i].maxCurrent) {
+          return table[i].section;
+        }
+      }
+
+      return table[table.length - 1].section;
+    }
+
+    function getResistance(section, material) {
+      if (material === "copper") {
+        return 0.018 / section;
+      }
+      return 0.028 / section;
+    }
+
+    function calculateCable() {
+      var power = parseNumber(document.getElementById("power").value);
+      var voltage = parseNumber(document.getElementById("voltage").value);
+      var length = parseNumber(document.getElementById("length").value);
+      var material = document.getElementById("material").value;
+      var result = document.getElementById("result");
+
+      if (isNaN(power) || isNaN(voltage) || isNaN(length) || power <= 0 || length <= 0) {
+        result.innerHTML = "Пожалуйста, заполните все поля корректно.";
+        return;
+      }
+
+      var current;
+      if (voltage == 220) {
+        current = (power * 1000) / 220;
+      } else {
+        current = (power * 1000) / (1.732 * 380);
+      }
+
+      var section = getRecommendedSection(current, material);
+      var resistance = getResistance(section, material);
+
+      var voltageDrop;
+      if (voltage == 220) {
+        voltageDrop = 2 * current * resistance * length;
+      } else {
+        voltageDrop = 1.732 * current * resistance * length;
+      }
+
+      var dropPercent = (voltageDrop / voltage) * 100;
+      var warning = "";
+
+      if (dropPercent > 5) {
+        warning = "Падение напряжения выше 5%. Лучше увеличить сечение.";
+      } else {
+        warning = "Падение напряжения в допустимых пределах для ориентировочного расчета.";
+      }
+
+      result.innerHTML =
+        "<b>Результат:</b><br>" +
+        "Ток нагрузки: <b>" + current.toFixed(2) + " А</b><br>" +
+        "Рекомендуемое сечение: <b>" + section + " мм²</b><br>" +
+        "Падение напряжения: <b>" + voltageDrop.toFixed(2) + " В</b><br>" +
+        "Падение в процентах: <b>" + dropPercent.toFixed(2) + " %</b><br><br>" +
+        "<b>Подсказка:</b> " + warning;
+    }
+  </script>
+</body>
+</html>
