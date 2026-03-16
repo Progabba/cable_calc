@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Калькулятор кабеля</title>
+  <title>Подбор автомата и кабеля</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -13,7 +13,7 @@
     }
 
     .box {
-      max-width: 500px;
+      max-width: 560px;
       margin: 0 auto;
       background: #ffffff;
       border-radius: 16px;
@@ -24,6 +24,14 @@
     h2 {
       text-align: center;
       margin-top: 0;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 18px;
     }
 
     label {
@@ -48,6 +56,11 @@
       background: #2563eb;
       color: white;
       font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
     }
 
     .result {
@@ -55,16 +68,41 @@
       padding: 14px;
       border-radius: 12px;
       background: #eef4ff;
-      line-height: 1.6;
+      line-height: 1.7;
+    }
+
+    .note {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #666;
+      line-height: 1.5;
+    }
+
+    .ok {
+      color: #0f766e;
+      font-weight: bold;
+    }
+
+    .warn {
+      color: #b45309;
+      font-weight: bold;
+    }
+
+    .bad {
+      color: #b91c1c;
+      font-weight: bold;
     }
   </style>
 </head>
 <body>
   <div class="box">
-    <h2>Калькулятор кабеля</h2>
+    <h2>Подбор автомата и кабеля</h2>
+    <div class="subtitle">
+      Сначала подбирается автомат, затем кабель под автомат и падение напряжения
+    </div>
 
     <label for="power">Мощность, кВт</label>
-    <input id="power" type="text" inputmode="decimal" placeholder="Например 5">
+    <input id="power" type="text" inputmode="decimal" placeholder="Например 5.5">
 
     <label for="voltage">Напряжение</label>
     <select id="voltage">
@@ -73,7 +111,7 @@
     </select>
 
     <label for="length">Длина линии, м</label>
-    <input id="length" type="text" inputmode="decimal" placeholder="Например 20">
+    <input id="length" type="text" inputmode="decimal" placeholder="Например 25">
 
     <label for="material">Материал жилы</label>
     <select id="material">
@@ -81,53 +119,76 @@
       <option value="aluminum">Алюминий</option>
     </select>
 
-    <button onclick="calculateCable(); return false;">Рассчитать</button>
+    <label for="dropLimit">Допустимое падение напряжения, %</label>
+    <select id="dropLimit">
+      <option value="3">3 %</option>
+      <option value="5" selected>5 %</option>
+      <option value="7">7 %</option>
+    </select>
+
+    <button onclick="calculateSelection(); return false;">Рассчитать</button>
 
     <div id="result" class="result">
       Введите данные и нажмите «Рассчитать».
+    </div>
+
+    <div class="note">
+      Расчёт ориентировочный. Для рабочего применения нужно отдельно проверять условия прокладки,
+      температуру, способ монтажа, ток КЗ, селективность, пусковые токи и требования норм.
     </div>
   </div>
 
   <script>
     function parseNumber(value) {
       if (!value) return NaN;
-      value = String(value);
-      value = value.replace(",", ".");
-      value = value.replace(/\s+/g, "");
+      value = String(value).replace(",", ".").replace(/\s+/g, "");
       return parseFloat(value);
     }
 
-    function getRecommendedSection(current, material) {
-      var table;
-
-      if (material === "copper") {
-        table = [
-          { section: 1.5, maxCurrent: 19 },
-          { section: 2.5, maxCurrent: 27 },
-          { section: 4, maxCurrent: 38 },
-          { section: 6, maxCurrent: 50 },
-          { section: 10, maxCurrent: 70 },
-          { section: 16, maxCurrent: 90 },
-          { section: 25, maxCurrent: 115 }
-        ];
-      } else {
-        table = [
-          { section: 2.5, maxCurrent: 21 },
-          { section: 4, maxCurrent: 29 },
-          { section: 6, maxCurrent: 38 },
-          { section: 10, maxCurrent: 55 },
-          { section: 16, maxCurrent: 75 },
-          { section: 25, maxCurrent: 95 }
-        ];
+    function getCurrent(powerKw, voltage) {
+      if (voltage == 220) {
+        return (powerKw * 1000) / 220;
       }
+      return (powerKw * 1000) / (1.732 * 380);
+    }
 
-      for (var i = 0; i < table.length; i++) {
-        if (current <= table[i].maxCurrent) {
-          return table[i].section;
+    function getBreakerNominal(loadCurrent) {
+      var breakers = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125];
+
+      for (var i = 0; i < breakers.length; i++) {
+        if (loadCurrent <= breakers[i]) {
+          return breakers[i];
         }
       }
 
-      return table[table.length - 1].section;
+      return breakers[breakers.length - 1];
+    }
+
+    function getCableTable(material) {
+      if (material === "copper") {
+        return [
+          { section: 1.5, maxCurrent: 19 },
+          { section: 2.5, maxCurrent: 27 },
+          { section: 4,   maxCurrent: 38 },
+          { section: 6,   maxCurrent: 50 },
+          { section: 10,  maxCurrent: 70 },
+          { section: 16,  maxCurrent: 90 },
+          { section: 25,  maxCurrent: 115 },
+          { section: 35,  maxCurrent: 135 },
+          { section: 50,  maxCurrent: 170 }
+        ];
+      }
+
+      return [
+        { section: 2.5, maxCurrent: 21 },
+        { section: 4,   maxCurrent: 29 },
+        { section: 6,   maxCurrent: 38 },
+        { section: 10,  maxCurrent: 55 },
+        { section: 16,  maxCurrent: 75 },
+        { section: 25,  maxCurrent: 95 },
+        { section: 35,  maxCurrent: 115 },
+        { section: 50,  maxCurrent: 135 }
+      ];
     }
 
     function getResistance(section, material) {
@@ -137,51 +198,117 @@
       return 0.028 / section;
     }
 
-    function calculateCable() {
-      var power = parseNumber(document.getElementById("power").value);
-      var voltage = parseNumber(document.getElementById("voltage").value);
-      var length = parseNumber(document.getElementById("length").value);
-      var material = document.getElementById("material").value;
-      var result = document.getElementById("result");
-
-      if (isNaN(power) || isNaN(voltage) || isNaN(length) || power <= 0 || length <= 0) {
-        result.innerHTML = "Пожалуйста, заполните все поля корректно.";
-        return;
-      }
-
-      var current;
-      if (voltage == 220) {
-        current = (power * 1000) / 220;
-      } else {
-        current = (power * 1000) / (1.732 * 380);
-      }
-
-      var section = getRecommendedSection(current, material);
+    function calcVoltageDrop(current, voltage, length, section, material) {
       var resistance = getResistance(section, material);
-
       var voltageDrop;
+
       if (voltage == 220) {
         voltageDrop = 2 * current * resistance * length;
       } else {
         voltageDrop = 1.732 * current * resistance * length;
       }
 
-      var dropPercent = (voltageDrop / voltage) * 100;
-      var warning = "";
+      return {
+        volts: voltageDrop,
+        percent: (voltageDrop / voltage) * 100
+      };
+    }
 
-      if (dropPercent > 5) {
-        warning = "Падение напряжения выше 5%. Лучше увеличить сечение.";
-      } else {
-        warning = "Падение напряжения в допустимых пределах для ориентировочного расчета.";
+    function pickCableByBreakerAndDrop(breaker, current, voltage, length, material, dropLimit) {
+      var table = getCableTable(material);
+
+      for (var i = 0; i < table.length; i++) {
+        var item = table[i];
+
+        if (item.maxCurrent >= breaker) {
+          var drop = calcVoltageDrop(current, voltage, length, item.section, material);
+
+          if (drop.percent <= dropLimit) {
+            return {
+              section: item.section,
+              cableMaxCurrent: item.maxCurrent,
+              dropVolts: drop.volts,
+              dropPercent: drop.percent,
+              reason: "Подобрано по автомату и падению напряжения"
+            };
+          }
+        }
       }
+
+      for (var j = 0; j < table.length; j++) {
+        var item2 = table[j];
+
+        if (item2.maxCurrent >= breaker) {
+          var drop2 = calcVoltageDrop(current, voltage, length, item2.section, material);
+          return {
+            section: item2.section,
+            cableMaxCurrent: item2.maxCurrent,
+            dropVolts: drop2.volts,
+            dropPercent: drop2.percent,
+            reason: "Подобрано по автомату, но падение напряжения выше допустимого"
+          };
+        }
+      }
+
+      var last = table[table.length - 1];
+      var dropLast = calcVoltageDrop(current, voltage, length, last.section, material);
+
+      return {
+        section: last.section,
+        cableMaxCurrent: last.maxCurrent,
+        dropVolts: dropLast.volts,
+        dropPercent: dropLast.percent,
+        reason: "Нужна дополнительная проверка: ток автомата выше типового диапазона"
+      };
+    }
+
+    function getStatusClass(dropPercent, dropLimit) {
+      if (dropPercent <= dropLimit) return "ok";
+      if (dropPercent <= dropLimit + 2) return "warn";
+      return "bad";
+    }
+
+    function getStatusText(dropPercent, dropLimit) {
+      if (dropPercent <= dropLimit) {
+        return "Падение напряжения в допустимых пределах.";
+      }
+      if (dropPercent <= dropLimit + 2) {
+        return "Падение напряжения выше допустимого. Желательно увеличить сечение.";
+      }
+      return "Падение напряжения слишком большое. Обязательно увеличьте сечение и проверьте линию.";
+    }
+
+    function calculateSelection() {
+      var power = parseNumber(document.getElementById("power").value);
+      var voltage = parseNumber(document.getElementById("voltage").value);
+      var length = parseNumber(document.getElementById("length").value);
+      var material = document.getElementById("material").value;
+      var dropLimit = parseNumber(document.getElementById("dropLimit").value);
+      var result = document.getElementById("result");
+
+      if (isNaN(power) || isNaN(voltage) || isNaN(length) || isNaN(dropLimit) ||
+          power <= 0 || length <= 0) {
+        result.innerHTML = "Пожалуйста, заполните все поля корректно.";
+        return;
+      }
+
+      var current = getCurrent(power, voltage);
+      var breaker = getBreakerNominal(current);
+      var cable = pickCableByBreakerAndDrop(breaker, current, voltage, length, material, dropLimit);
+
+      var statusClass = getStatusClass(cable.dropPercent, dropLimit);
+      var statusText = getStatusText(cable.dropPercent, dropLimit);
 
       result.innerHTML =
         "<b>Результат:</b><br>" +
         "Ток нагрузки: <b>" + current.toFixed(2) + " А</b><br>" +
-        "Рекомендуемое сечение: <b>" + section + " мм²</b><br>" +
-        "Падение напряжения: <b>" + voltageDrop.toFixed(2) + " В</b><br>" +
-        "Падение в процентах: <b>" + dropPercent.toFixed(2) + " %</b><br><br>" +
-        "<b>Подсказка:</b> " + warning;
+        "Рекомендуемый автомат: <b>C" + breaker + "</b><br>" +
+        "Рекомендуемое сечение кабеля: <b>" + cable.section + " мм²</b><br>" +
+        "Допустимый ток кабеля: <b>" + cable.cableMaxCurrent + " А</b><br>" +
+        "Падение напряжения: <b>" + cable.dropVolts.toFixed(2) + " В</b><br>" +
+        "Падение в процентах: <b>" + cable.dropPercent.toFixed(2) + " %</b><br>" +
+        "Логика подбора: <b>" + cable.reason + "</b><br><br>" +
+        "<span class='" + statusClass + "'>" + statusText + "</span>";
     }
   </script>
 </body>
