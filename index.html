@@ -18,7 +18,7 @@
       background: #ffffff;
       border-radius: 16px;
       padding: 20px;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
     }
 
     h2 {
@@ -41,7 +41,10 @@
       font-weight: bold;
     }
 
-    input, select, button {
+    input,
+    select,
+    button,
+    .webinar-btn {
       width: 100%;
       box-sizing: border-box;
       padding: 12px;
@@ -57,6 +60,7 @@
       color: white;
       font-weight: bold;
       cursor: pointer;
+      transition: 0.2s ease;
     }
 
     button:hover {
@@ -76,6 +80,25 @@
       font-size: 13px;
       color: #666;
       line-height: 1.5;
+    }
+
+    .bottom-action {
+      margin-top: 18px;
+    }
+
+    .webinar-btn {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      background: #16a34a;
+      color: white;
+      font-weight: bold;
+      border: none;
+      transition: 0.2s ease;
+    }
+
+    .webinar-btn:hover {
+      background: #15803d;
     }
 
     .ok {
@@ -136,6 +159,17 @@
       Расчёт ориентировочный. Для рабочего применения нужно отдельно проверять условия прокладки,
       температуру, способ монтажа, ток КЗ, селективность, пусковые токи и требования норм.
     </div>
+
+    <div class="bottom-action">
+      <a
+        href="https://alfa-engineer.ru/"
+        class="webinar-btn"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Перейти к профессии проектировщика
+      </a>
+    </div>
   </div>
 
   <script>
@@ -169,25 +203,25 @@
         return [
           { section: 1.5, maxCurrent: 19 },
           { section: 2.5, maxCurrent: 27 },
-          { section: 4,   maxCurrent: 38 },
-          { section: 6,   maxCurrent: 50 },
-          { section: 10,  maxCurrent: 70 },
-          { section: 16,  maxCurrent: 90 },
-          { section: 25,  maxCurrent: 115 },
-          { section: 35,  maxCurrent: 135 },
-          { section: 50,  maxCurrent: 170 }
+          { section: 4, maxCurrent: 38 },
+          { section: 6, maxCurrent: 50 },
+          { section: 10, maxCurrent: 70 },
+          { section: 16, maxCurrent: 90 },
+          { section: 25, maxCurrent: 115 },
+          { section: 35, maxCurrent: 135 },
+          { section: 50, maxCurrent: 170 }
         ];
       }
 
       return [
         { section: 2.5, maxCurrent: 21 },
-        { section: 4,   maxCurrent: 29 },
-        { section: 6,   maxCurrent: 38 },
-        { section: 10,  maxCurrent: 55 },
-        { section: 16,  maxCurrent: 75 },
-        { section: 25,  maxCurrent: 95 },
-        { section: 35,  maxCurrent: 115 },
-        { section: 50,  maxCurrent: 135 }
+        { section: 4, maxCurrent: 29 },
+        { section: 6, maxCurrent: 38 },
+        { section: 10, maxCurrent: 55 },
+        { section: 16, maxCurrent: 75 },
+        { section: 25, maxCurrent: 95 },
+        { section: 35, maxCurrent: 115 },
+        { section: 50, maxCurrent: 135 }
       ];
     }
 
@@ -286,15 +320,28 @@
       var dropLimit = parseNumber(document.getElementById("dropLimit").value);
       var result = document.getElementById("result");
 
-      if (isNaN(power) || isNaN(voltage) || isNaN(length) || isNaN(dropLimit) ||
-          power <= 0 || length <= 0) {
+      if (
+        isNaN(power) ||
+        isNaN(voltage) ||
+        isNaN(length) ||
+        isNaN(dropLimit) ||
+        power <= 0 ||
+        length <= 0
+      ) {
         result.innerHTML = "Пожалуйста, заполните все поля корректно.";
         return;
       }
 
       var current = getCurrent(power, voltage);
       var breaker = getBreakerNominal(current);
-      var cable = pickCableByBreakerAndDrop(breaker, current, voltage, length, material, dropLimit);
+      var cable = pickCableByBreakerAndDrop(
+        breaker,
+        current,
+        voltage,
+        length,
+        material,
+        dropLimit
+      );
 
       var statusClass = getStatusClass(cable.dropPercent, dropLimit);
       var statusText = getStatusText(cable.dropPercent, dropLimit);
